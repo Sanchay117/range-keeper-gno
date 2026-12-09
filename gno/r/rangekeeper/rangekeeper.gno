@@ -123,11 +123,18 @@ var (
 
 	selfPath string  // this realm's package path
 	selfAddr address // this realm's address
+
+	// sandboxPath is the try-it realm deployed next to this one on the Onyx
+	// testnet, where it hands out demo positions. Empty on other chains.
+	sandboxPath string
 )
 
 func init(cur realm) {
 	selfPath = cur.PkgPath()
 	selfAddr = cur.Address()
+	if runtime.ChainID() == "onyx-1" {
+		sandboxPath = selfPath + "/sandbox"
+	}
 }
 
 // Deposit puts a GnoSwap position you own under Range Keeper's care.

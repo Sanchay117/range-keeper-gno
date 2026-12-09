@@ -1,19 +1,26 @@
 // Publish the Gno packages to a chain with gnokey.
 //
-// Usage: node scripts/deploy.mjs <key> [suffix] [p|r|both]
+// Usage: node scripts/deploy.mjs <key> [suffix] [names]
+//
+// names is a comma-separated list of rangemath, rangekeeper and sandbox
+// (default: all three, in that order).
 //
 // Deployed Gno packages can never be replaced, so dev builds go out under an
-// extra path element: "d1" publishes rangemath as .../d1/rangemath and the
-// realm as .../d1/rangekeeper, with the realm's import rewritten to match. No
-// suffix publishes the real paths. Test files are left out.
+// extra path element: "d2" publishes .../d2/rangemath, .../d2/rangekeeper and
+// .../d2/rangekeeper/sandbox, with imports rewritten to match. No suffix
+// publishes the real paths. Test files are left out.
+//
+// Onyx enables a new package a minute or so after it is deployed, so the
+// script waits until each one can be read before deploying the next.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { abci } from "./q.mjs";
 
-const [key, suffix = "", which = "both"] = process.argv.slice(2);
+const [key, suffix = "", names = "rangemath,rangekeeper,sandbox"] = process.argv.slice(2);
 if (!key) {
-  console.error("usage: node scripts/deploy.mjs <key> [suffix] [p|r|both]");
+  console.error("usage: node scripts/deploy.mjs <key> [suffix] [rangemath,rangekeeper,sandbox]");
   process.exit(1);
 }
 const NS = "g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf";
@@ -22,16 +29,31 @@ const CHAIN = process.env.CHAIN || "onyx-1";
 const tag = suffix ? suffix + "/" : "";
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 
-const pkgs = [
-  { dir: "gno/p/rangemath", from: `gno.land/p/${NS}/rangemath`, gas: 120_000_000, deposit: "30000000ugnot" },
-  { dir: "gno/r/rangekeeper", from: `gno.land/r/${NS}/rangekeeper`, gas: 400_000_000, deposit: "60000000ugnot" },
-].filter((p) => which === "both" || p.dir.includes(`/${which}/`));
+const all = {
+  rangemath: { dir: "gno/p/rangemath", from: `gno.land/p/${NS}/rangemath`, gas: 150_000_000, deposit: "30000000ugnot" },
+  rangekeeper: { dir: "gno/r/rangekeeper", from: `gno.land/r/${NS}/rangekeeper`, gas: 500_000_000, deposit: "60000000ugnot" },
+  sandbox: { dir: "gno/r/sandbox", from: `gno.land/r/${NS}/rangekeeper/sandbox`, gas: 300_000_000, deposit: "30000000ugnot" },
+};
+const pkgs = names.split(",").map((n) => {
+  if (!all[n]) throw new Error(`unknown package ${n}`);
+  return all[n];
+});
 
+// The sandbox path sits under the realm's path, so one rename covers both.
 const renames = [
   [`gno.land/p/${NS}/rangemath`, `gno.land/p/${NS}/${tag}rangemath`],
   [`gno.land/r/${NS}/rangekeeper`, `gno.land/r/${NS}/${tag}rangekeeper`],
 ];
 const rename = (s) => renames.reduce((acc, [a, b]) => acc.split(a).join(b), s);
+
+async function waitLive(pkgpath) {
+  for (let i = 0; i < 40; i++) {
+    const res = await abci("vm/qfile", pkgpath).catch(() => null);
+    if (res && res.ok) return;
+    await new Promise((r) => setTimeout(r, 10_000));
+  }
+  throw new Error(`${pkgpath} was not live after about 7 minutes`);
+}
 
 const password = fs.readFileSync(path.join(os.homedir(), ".gno/range-keeper/password"));
 for (const p of pkgs) {
@@ -58,4 +80,7 @@ for (const p of pkgs) {
     console.error((e.stdout || "").toString() + (e.stderr || "").toString());
     process.exit(1);
   }
+  process.stdout.write(`waiting for ${pkgpath} to go live...`);
+  await waitLive(pkgpath);
+  console.log(" live");
 }

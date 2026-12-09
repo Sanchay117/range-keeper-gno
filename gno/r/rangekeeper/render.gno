@@ -1,6 +1,7 @@
 package rangekeeper
 
 import (
+	"chain/runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -56,13 +57,18 @@ func renderHome() string {
 		return false
 	})
 
-	b.WriteString(ufmt.Sprintf("**%d** positions looked after, **%d** out of range right now, **%d** moves made.\n\n", active, outside, totalMoves))
+	b.WriteString(ufmt.Sprintf("**%s** looked after, **%d** out of range right now, **%s** made.\n\n",
+		plural(active, "position", "positions"), outside, plural(totalMoves, "move", "moves")))
 	b.WriteString("<gno-columns>\n")
-	b.WriteString("### 1. Approve\nLet this realm hold your position NFT: one call on GnoSwap's gnft realm.\n\n|||\n\n")
-	b.WriteString("### 2. Deposit\nChoose how wide a new range should be, how long to wait, your slippage limit and the keeper tip.\n\n|||\n\n")
+	b.WriteString("### 1. Approve\nLet this realm hold your position NFT: one call on GnoSwap's gnft realm.\n\n<gno-columns-sep>\n\n")
+	b.WriteString("### 2. Deposit\nChoose how wide a new range should be, how long to wait, your slippage limit and the keeper tip.\n\n<gno-columns-sep>\n\n")
 	b.WriteString("### 3. Keep earning\nWhen the price stays out, a keeper moves your range back. Fees, rewards and anything left over go to you.\n")
 	b.WriteString("</gno-columns>\n\n")
-	b.WriteString(ufmt.Sprintf("[Deposit a position](%s) · [Run a keeper](%s)\n\n", link("deposit"), link("keepers")))
+	b.WriteString(ufmt.Sprintf("[Deposit a position](%s) · [Run a keeper](%s)", link("deposit"), link("keepers")))
+	if sandboxPath != "" {
+		b.WriteString(ufmt.Sprintf(" · **[Try it in 5 minutes with a demo position](%s)**", strings.TrimPrefix(sandboxPath, "gno.land")))
+	}
+	b.WriteString("\n\n")
 
 	b.WriteString("## Positions\n\n")
 	if rows == "" {
@@ -196,8 +202,12 @@ func renderKeepers() string {
 	}
 	b.WriteString("A keeper watches for positions that are ready and calls `Rebalance` on them. Each move pays the owner's tip, in the tokens of the position, to whoever made it.\n\n")
 	b.WriteString("1. Ask the realm which positions are ready: `Ready()` returns their IDs, comma-separated. `Status(id)` says why one is not.\n")
-	b.WriteString("2. Call `Rebalance` for each. A move takes several GnoSwap calls, so allow plenty of gas:\n\n")
-	b.WriteString("```\ngnokey maketx call -pkgpath " + selfPath + " -func Rebalance -args <id> \\\n  -gas-fee 2000000ugnot -gas-wanted 2000000000 -broadcast -chainid <chain> -remote <rpc> <key>\n```\n\n")
+	b.WriteString("2. Call `Rebalance` for each. A move makes several GnoSwap calls: one used about 0.3 billion gas on Onyx, and a staked position needs more, so allow 0.8 billion:\n\n")
+	remote := "<rpc>"
+	if runtime.ChainID() == "onyx-1" {
+		remote = "https://rpc.onyx.testnets.gno.land:443"
+	}
+	b.WriteString("```\ngnokey maketx call -pkgpath " + selfPath + " -func Rebalance -args <id> \\\n  -gas-fee 800000ugnot -gas-wanted 800000000 -broadcast \\\n  -chainid " + runtime.ChainID() + " -remote " + remote + " <key>\n```\n\n")
 	b.WriteString("If the rules no longer allow a move when your transaction runs, it fails and nothing changes, so two keepers racing cannot both move a position.\n")
 	return b.String()
 }
@@ -214,15 +224,24 @@ func rulesForm(fn, idStr string, r Rules) string {
 	b.WriteString("  <gno-input name=\"waitMinutes\" type=\"number\" value=\"" + strconv.FormatUint(r.WaitMinutes, 10) + "\" description=\"Minutes the price must stay out of range before a move\" />\n")
 	b.WriteString("  <gno-input name=\"slippageBps\" type=\"number\" value=\"" + strconv.FormatUint(r.SlippageBps, 10) + "\" description=\"Most a move may lose to slippage (100 = 1%)\" />\n")
 	b.WriteString("  <gno-input name=\"tipBps\" type=\"number\" value=\"" + strconv.FormatUint(r.TipBps, 10) + "\" description=\"Keeper tip per move, share of the position (5 = 0.05%)\" />\n")
-	if r.Restake {
-		b.WriteString("  <gno-select name=\"restake\" value=\"true\" description=\"Keep it staked in GnoSwap's staker\" />\n")
-		b.WriteString("  <gno-select name=\"restake\" value=\"false\" />\n")
-	} else {
-		b.WriteString("  <gno-select name=\"restake\" value=\"false\" description=\"Keep it staked in GnoSwap's staker\" />\n")
-		b.WriteString("  <gno-select name=\"restake\" value=\"true\" />\n")
-	}
+	b.WriteString("  <gno-select name=\"restake\" value=\"false\" description=\"Keep it staked in GnoSwap's staker (true or false)\"" + selectedIf(!r.Restake) + " />\n")
+	b.WriteString("  <gno-select name=\"restake\" value=\"true\"" + selectedIf(r.Restake) + " />\n")
 	b.WriteString("</gno-form>\n\n")
 	return b.String()
+}
+
+func selectedIf(v bool) string {
+	if v {
+		return " selected=\"true\""
+	}
+	return ""
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
 }
 
 func rulesWords(r Rules) string {

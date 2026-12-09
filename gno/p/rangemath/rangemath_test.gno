@@ -101,8 +101,26 @@ func TestCenteredInvariants(t *testing.T) {
 				if tick >= minUsable && tick < maxUsable && SideOf(tick, lower, upper) != Inside {
 					t.Errorf("Centered(%d, %d, %d) = [%d, %d): does not contain the tick", tick, width, spacing, lower, upper)
 				}
+				// Away from the ends of the price scale, the range's middle
+				// is at most half a spacing from the tick.
+				if lower > minUsable && upper < maxUsable {
+					mid := int64(lower) + int64(upper-lower)/2
+					if off := TicksApart(int32(mid), tick); off > int64(spacing)/2+1 {
+						t.Errorf("Centered(%d, %d, %d) = [%d, %d): middle %d is %d ticks off", tick, width, spacing, lower, upper, mid, off)
+					}
+				}
 			}
 		}
+	}
+}
+
+func TestCenteredRoundsToNearest(t *testing.T) {
+	// 13705 with a 400-tick range on spacing 200: [13600, 14000) has its
+	// middle 95 ticks from the price; flooring would give [13400, 13800),
+	// with the price 95 ticks from the top edge.
+	lower, upper, _ := Centered(13705, 400, 200)
+	if lower != 13600 || upper != 14000 {
+		t.Errorf("Centered(13705, 400, 200) = [%d, %d), want [13600, 14000)", lower, upper)
 	}
 }
 

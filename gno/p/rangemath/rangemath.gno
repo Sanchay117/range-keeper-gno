@@ -113,11 +113,17 @@ func Centered(tick, width, spacing int32) (int32, int32, error) {
 	}
 	span := int32(steps) * spacing
 
-	lower := Floor(tick-span/2, spacing)
+	// Round the lower edge to the nearest usable tick, so the range's middle
+	// is at most half a spacing from the price.
+	lower := Floor(tick-span/2+spacing/2, spacing)
 	upper := lower + span
 	if upper <= tick {
 		lower += spacing
 		upper += spacing
+	}
+	if lower > tick {
+		lower -= spacing
+		upper -= spacing
 	}
 	if lower < minUsable {
 		lower = minUsable
