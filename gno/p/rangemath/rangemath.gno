@@ -160,12 +160,118 @@ type SwapPlan struct {
 }
 
 // PlanSwap works out the single swap that leaves amount0 and amount1 in the
-// proportion a position on [lower, upper) needs at sqrtPriceX96. feePPM is
-// the total fee the swap pays, in millionths (pool fee plus router fee).
+// proportion a position on [lower, upper) needs. feePPM is the total fee the
+// swap pays, in millionths (pool fee plus router fee).
 //
-// It ignores the swap's own price impact, so a little of one token may be
-// left over afterwards; callers return any leftover to the owner.
-func PlanSwap(sqrtPriceX96 *u256.Uint, lower, upper int32, amount0, amount1 *u256.Uint, feePPM uint64) SwapPlan {
+// liquidity is the pool liquidity the swap will trade against. When it is
+// given, the plan accounts for the swap's own price impact: it finds, by
+// bisection, the amount after which the tokens fit the range at the price the
+// swap itself leaves behind. This assumes the swap stays within the liquidity
+// active at the current price, as most rebalancing swaps do. A nil or zero
+// liquidity plans as if the price did not move.
+//
+// A little of one token may still be left over; callers return it to the
+// owner.
+func PlanSwap(sqrtPriceX96 *u256.Uint, lower, upper int32, amount0, amount1 *u256.Uint, feePPM uint64, liquidity *u256.Uint) SwapPlan {
+	plan := planAtPrice(sqrtPriceX96, lower, upper, amount0, amount1, feePPM)
+	if liquidity == nil || liquidity.IsZero() || plan.AmountIn.IsZero() {
+		return plan
+	}
+	sa := gnsmath.TickMathGetSqrtRatioAtTick(lower)
+	sb := gnsmath.TickMathGetSqrtRatioAtTick(upper)
+	if sqrtPriceX96.Lte(sa) || sqrtPriceX96.Gte(sb) {
+		return plan // the range wants one token only: sell all of the other
+	}
+
+	held := amount0
+	if !plan.ZeroForOne {
+		held = amount1
+	}
+	// leftOver(x) > 0 means selling x still leaves too much of the sold token.
+	// It falls as x grows, so bisection finds where it crosses zero.
+	lo := u256.Zero()
+	hi := held.Clone()
+	// Stop at 1/16384 of the held amount: closer than that changes the
+	// leftover by well under a basis point, and every step costs gas.
+	enough := u256.Zero().Rsh(held, bisectPrecisionBits)
+	if enough.IsZero() {
+		enough = u256.One()
+	}
+	for i := 0; i < bisectSteps; i++ {
+		gap := u256.Zero().Sub(hi, lo)
+		if gap.Lte(enough) {
+			break
+		}
+		mid := u256.Zero().Add(lo, u256.Zero().Rsh(gap, 1))
+		if tooMuchLeft(plan.ZeroForOne, mid, sqrtPriceX96, sa, sb, amount0, amount1, feePPM, liquidity) {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return SwapPlan{ZeroForOne: plan.ZeroForOne, AmountIn: lo}
+}
+
+const (
+	// bisectSteps bounds the search; bisectPrecisionBits usually ends it
+	// sooner, once the bracket is within 2^-14 of the held amount.
+	bisectSteps         = 40
+	bisectPrecisionBits = 14
+)
+
+// tooMuchLeft simulates selling amountIn and reports whether the tokens left
+// still hold more of the sold token than the range wants at the new price.
+func tooMuchLeft(zeroForOne bool, amountIn, s, sa, sb, amount0, amount1 *u256.Uint, feePPM uint64, liquidity *u256.Uint) bool {
+	out, after := SwapResult(zeroForOne, amountIn, s, liquidity, feePPM)
+	x := amount0.Clone()
+	y := amount1.Clone()
+	if zeroForOne {
+		x = u256.Zero().Sub(x, amountIn)
+		y = u256.Zero().Add(y, out)
+	} else {
+		y = u256.Zero().Sub(y, amountIn)
+		x = u256.Zero().Add(x, out)
+	}
+	// Past an end of the range the position wants only one token.
+	if after.Lte(sa) {
+		return !zeroForOne // wants only token0: selling token1 is never too much
+	}
+	if after.Gte(sb) {
+		return zeroForOne // wants only token1
+	}
+	w0 := u256.MulDiv(after, u256.Zero().Sub(sb, after), sb)
+	w1 := u256.Zero().Sub(after, sa)
+	wSum := u256.Zero().Add(w0, w1)
+	have0 := u256.MulDiv(ValueInToken1(x, after), w1, wSum) // token0 side, weighted
+	have1 := u256.MulDiv(y, w0, wSum)                     // token1 side, weighted
+	if zeroForOne {
+		return have0.Gt(have1)
+	}
+	return have1.Gt(have0)
+}
+
+// SwapResult models a swap of amountIn against constant liquidity, the way a
+// GnoSwap pool trades inside one tick range: it returns the amount out and
+// the square-root price the swap leaves. feePPM is taken from the input.
+func SwapResult(zeroForOne bool, amountIn, sqrtPriceX96, liquidity *u256.Uint, feePPM uint64) (*u256.Uint, *u256.Uint) {
+	if liquidity.IsZero() || feePPM >= FeeUnit {
+		return u256.Zero(), sqrtPriceX96.Clone()
+	}
+	in := u256.MulDiv(amountIn, u256.NewUint(FeeUnit-feePPM), u256.NewUint(FeeUnit))
+	s := sqrtPriceX96
+	if zeroForOne {
+		// 1/s' = 1/s + in/L, and the pool pays out L(s - s') of token1.
+		after := u256.MulDiv(s, liquidity, u256.Zero().Add(liquidity, u256.MulDiv(in, s, q96())))
+		return u256.MulDiv(liquidity, u256.Zero().Sub(s, after), q96()), after
+	}
+	// s' = s + in/L, and the pool pays out L(1/s - 1/s') of token0.
+	after := u256.Zero().Add(s, u256.MulDiv(in, q96(), liquidity))
+	out := u256.MulDiv(u256.MulDiv(liquidity, u256.Zero().Sub(after, s), after), q96(), s)
+	return out, after
+}
+
+// planAtPrice is the plan when the swap does not move the price.
+func planAtPrice(sqrtPriceX96 *u256.Uint, lower, upper int32, amount0, amount1 *u256.Uint, feePPM uint64) SwapPlan {
 	none := SwapPlan{AmountIn: u256.Zero()}
 	if feePPM >= FeeUnit || lower >= upper {
 		return none
@@ -324,6 +430,7 @@ func FormatFixed(v *u256.Uint, decimals int) string {
 	return whole + "." + frac[:end]
 }
 
+// q96 returns 2^96, the fixed-point unit of GnoSwap's square-root prices.
 func q96() *u256.Uint {
-	return u256.MustFromDecimal("79228162514264337593543950336")
+	return u256.Zero().Lsh(u256.One(), 96)
 }

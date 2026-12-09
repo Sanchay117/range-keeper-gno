@@ -114,7 +114,7 @@ func leftoverBps(t *testing.T, tick, lower, upper int32, a0, a1 uint64, feePPM u
 	s := gnsmath.TickMathGetSqrtRatioAtTick(tick)
 	amount0 := u256.NewUint(a0)
 	amount1 := u256.NewUint(a1)
-	plan := PlanSwap(s, lower, upper, amount0, amount1, feePPM)
+	plan := PlanSwap(s, lower, upper, amount0, amount1, feePPM, nil)
 
 	keep := u256.NewUint(FeeUnit - feePPM)
 	fu := u256.NewUint(FeeUnit)
@@ -180,7 +180,7 @@ func TestPlanSwapBalancedNeedsNoSwap(t *testing.T) {
 	sa := gnsmath.TickMathGetSqrtRatioAtTick(13400)
 	sb := gnsmath.TickMathGetSqrtRatioAtTick(14600)
 	a0, a1 := gnsmath.GetAmountsForLiquidity(s, sa, sb, u256.NewUint(1_000_000_000))
-	plan := PlanSwap(s, 13400, 14600, a0, a1, 4500)
+	plan := PlanSwap(s, 13400, 14600, a0, a1, 4500, nil)
 	// Rounding may ask for a dust swap; it must stay tiny.
 	if plan.AmountIn.Gt(u256.NewUint(2)) {
 		t.Errorf("balanced amounts: planned swap of %s, want at most 2", plan.AmountIn.ToString())
@@ -190,23 +190,118 @@ func TestPlanSwapBalancedNeedsNoSwap(t *testing.T) {
 func TestPlanSwapOutsideRange(t *testing.T) {
 	// Price under the range: the range wants only token0, so sell all token1.
 	s := gnsmath.TickMathGetSqrtRatioAtTick(13000)
-	plan := PlanSwap(s, 13400, 14600, u256.NewUint(5), u256.NewUint(700), 3000)
+	plan := PlanSwap(s, 13400, 14600, u256.NewUint(5), u256.NewUint(700), 3000, nil)
 	if plan.ZeroForOne || !plan.AmountIn.Eq(u256.NewUint(700)) {
 		t.Errorf("under range: got zeroForOne=%v in=%s, want sell all 700 token1", plan.ZeroForOne, plan.AmountIn.ToString())
 	}
 	// Price over the range: sell all token0.
 	s = gnsmath.TickMathGetSqrtRatioAtTick(15000)
-	plan = PlanSwap(s, 13400, 14600, u256.NewUint(900), u256.NewUint(3), 3000)
+	plan = PlanSwap(s, 13400, 14600, u256.NewUint(900), u256.NewUint(3), 3000, nil)
 	if !plan.ZeroForOne || !plan.AmountIn.Eq(u256.NewUint(900)) {
 		t.Errorf("over range: got zeroForOne=%v in=%s, want sell all 900 token0", plan.ZeroForOne, plan.AmountIn.ToString())
 	}
 	// Bad fee or empty range: no swap.
-	if p := PlanSwap(s, 13400, 14600, u256.NewUint(900), u256.Zero(), FeeUnit); !p.AmountIn.IsZero() {
+	if p := PlanSwap(s, 13400, 14600, u256.NewUint(900), u256.Zero(), FeeUnit, nil); !p.AmountIn.IsZero() {
 		t.Errorf("fee of 100%%: want no swap")
 	}
-	if p := PlanSwap(s, 14600, 13400, u256.NewUint(900), u256.Zero(), 3000); !p.AmountIn.IsZero() {
+	if p := PlanSwap(s, 14600, 13400, u256.NewUint(900), u256.Zero(), 3000, nil); !p.AmountIn.IsZero() {
 		t.Errorf("empty range: want no swap")
 	}
+}
+
+// leftoverWithImpact runs a plan through the constant-liquidity swap model,
+// adds as much liquidity as fits at the price the swap leaves, and returns the
+// value left over in basis points of the total.
+func leftoverWithImpact(t *testing.T, plan SwapPlan, tick, lower, upper int32, a0, a1 uint64, feePPM uint64, liq *u256.Uint) uint64 {
+	t.Helper()
+	s := gnsmath.TickMathGetSqrtRatioAtTick(tick)
+	amount0 := u256.NewUint(a0)
+	amount1 := u256.NewUint(a1)
+	out, after := SwapResult(plan.ZeroForOne, plan.AmountIn, s, liq, feePPM)
+	if plan.ZeroForOne {
+		amount0 = u256.Zero().Sub(amount0, plan.AmountIn)
+		amount1 = u256.Zero().Add(amount1, out)
+	} else {
+		amount1 = u256.Zero().Sub(amount1, plan.AmountIn)
+		amount0 = u256.Zero().Add(amount0, out)
+	}
+	sa := gnsmath.TickMathGetSqrtRatioAtTick(lower)
+	sb := gnsmath.TickMathGetSqrtRatioAtTick(upper)
+	l := gnsmath.GetLiquidityForAmounts(after, sa, sb, amount0, amount1)
+	used0, used1 := gnsmath.GetAmountsForLiquidity(after, sa, sb, l)
+	left := u256.Zero().Add(ValueInToken1(u256.Zero().Sub(amount0, used0), after), u256.Zero().Sub(amount1, used1))
+	total := u256.Zero().Add(ValueInToken1(amount0, after), amount1)
+	return u256.MulDiv(left, u256.NewUint(BpsUnit), total).Uint64()
+}
+
+func TestPlanSwapWithImpact(t *testing.T) {
+	cases := []struct {
+		name               string
+		tick, lower, upper int32
+		a0, a1             uint64
+		feePPM             uint64
+		liq                string
+	}{
+		// Replays the first move on Onyx (block 1740036): 2.087 GNOT out of a
+		// position below its range, into a pool with about 840M liquidity.
+		{"onyx move 1", 13765, 13400, 14000, 2_086_800, 0, 11500, "840100000"},
+		{"thin pool, sell token1", 14100, 13800, 14400, 0, 9_000_000, 11500, "300000000"},
+		{"thin pool, sell token0", 14100, 13800, 14400, 4_000_000, 0, 4500, "200000000"},
+		{"deep pool", 14006, 13400, 14600, 10_000_000, 0, 4500, "4528381863982806"},
+	}
+	for _, c := range cases {
+		liq := u256.MustFromDecimal(c.liq)
+		s := gnsmath.TickMathGetSqrtRatioAtTick(c.tick)
+		naive := PlanSwap(s, c.lower, c.upper, u256.NewUint(c.a0), u256.NewUint(c.a1), c.feePPM, nil)
+		aware := PlanSwap(s, c.lower, c.upper, u256.NewUint(c.a0), u256.NewUint(c.a1), c.feePPM, liq)
+		naiveLeft := leftoverWithImpact(t, naive, c.tick, c.lower, c.upper, c.a0, c.a1, c.feePPM, liq)
+		awareLeft := leftoverWithImpact(t, aware, c.tick, c.lower, c.upper, c.a0, c.a1, c.feePPM, liq)
+		if aware.ZeroForOne != naive.ZeroForOne {
+			t.Errorf("%s: impact changed the swap direction", c.name)
+		}
+		if awareLeft > 2 {
+			t.Errorf("%s: %d bps left over with impact-aware plan, want at most 2 (naive plan left %d)", c.name, awareLeft, naiveLeft)
+		}
+		if awareLeft > naiveLeft {
+			t.Errorf("%s: impact-aware plan left more (%d bps) than the naive one (%d bps)", c.name, awareLeft, naiveLeft)
+		}
+	}
+}
+
+func TestSwapResultMatchesPoolMath(t *testing.T) {
+	// Selling token0 then buying it back at the price reached returns close
+	// to the start when there is no fee.
+	liq := u256.NewUint(1_000_000_000)
+	s := gnsmath.TickMathGetSqrtRatioAtTick(14006)
+	out, after := SwapResult(true, u256.NewUint(1_000_000), s, liq, 0)
+	back, end := SwapResult(false, out, after, liq, 0)
+	if back.Gt(u256.NewUint(1_000_000)) || back.Lt(u256.NewUint(999_990)) {
+		t.Errorf("round trip returned %s token0, want about 1000000", back.ToString())
+	}
+	if TicksApart(gnsmath.TickMathGetTickAtSqrtRatio(end), 14006) > 1 {
+		t.Errorf("round trip ended at tick %d, want 14006", gnsmath.TickMathGetTickAtSqrtRatio(end))
+	}
+	// Against GnoSwap's own math: liquidity L on a wide range holds amounts
+	// that shift by exactly what the model says when the price moves.
+	sa := gnsmath.TickMathGetSqrtRatioAtTick(-887200)
+	sb := gnsmath.TickMathGetSqrtRatioAtTick(887200)
+	x0, y0 := gnsmath.GetAmountsForLiquidity(s, sa, sb, liq)
+	x1, y1 := gnsmath.GetAmountsForLiquidity(after, sa, sb, liq)
+	gotIn := u256.Zero().Sub(x1, x0)
+	gotOut := u256.Zero().Sub(y0, y1)
+	if absDiff(gotIn, u256.NewUint(1_000_000)).Gt(u256.NewUint(2)) {
+		t.Errorf("pool math took in %s token0, model sold 1000000", gotIn.ToString())
+	}
+	if absDiff(gotOut, out).Gt(u256.NewUint(2)) {
+		t.Errorf("pool math paid out %s token1, model says %s", gotOut.ToString(), out.ToString())
+	}
+}
+
+func absDiff(a, b *u256.Uint) *u256.Uint {
+	if a.Gt(b) {
+		return u256.Zero().Sub(a, b)
+	}
+	return u256.Zero().Sub(b, a)
 }
 
 func TestMinOut(t *testing.T) {
