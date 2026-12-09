@@ -18,7 +18,7 @@ export async function abci(path, data) {
 }
 
 import { pathToFileURL } from "node:url";
-const isMain = import.meta.url === pathToFileURL(process.argv[1]).href;
+const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 const [cmd, arg] = isMain ? process.argv.slice(2) : [];
 if (cmd) {
   const paths = { render: "vm/qrender", eval: "vm/qeval", file: "vm/qfile", bal: "bank/balances/" + arg };
