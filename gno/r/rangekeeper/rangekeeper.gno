@@ -109,6 +109,8 @@ type Move struct {
 	Back0    int64 // did not fit; sent to the owner
 	Back1    int64
 	Rewards  string // staking rewards sent to the owner, if any
+	Unstaked bool   // it was in GnoSwap's staker and came out for the move
+	Restaked bool   // it went back into the staker afterwards
 }
 
 type feedItem struct {
@@ -296,6 +298,7 @@ func Rebalance(cur realm, positionId uint64) {
 	// 1. Leave the staker. Rewards earned so far go to the owner.
 	if g.Staked {
 		m.Rewards = unstake(cur, g)
+		m.Unstaked = true
 		g.Staked = false
 	}
 
@@ -354,6 +357,7 @@ func Rebalance(cur realm, positionId uint64) {
 	if g.Rules.Restake {
 		stake(cur, positionId)
 		g.Staked = true
+		m.Restaked = true
 	}
 
 	g.LastMove = now

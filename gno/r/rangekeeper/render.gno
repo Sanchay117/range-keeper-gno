@@ -180,7 +180,10 @@ func renderDeposit() string {
 	b.WriteString("- **waitMinutes**: how long the price must stay outside your range, by GnoSwap's oracle, before a keeper may move it. Longer waits skip short spikes.\n")
 	b.WriteString("- **slippageBps**: the most a move may lose against the oracle price. 100 is 1%.\n")
 	b.WriteString("- **tipBps**: what a keeper earns for a move, as a share of the position. 5 is 0.05%. No tip is paid when you move it yourself.\n")
-	b.WriteString("- **restake**: keep the position staked in GnoSwap's staker for GNS rewards. Note that GnoSwap restarts a position's reward warm-up each time it is staked again.\n")
+	b.WriteString("- **restake**: keep the position staked in GnoSwap's staker for GNS rewards. Note that GnoSwap restarts a position's reward warm-up each time it is staked again.\n\n")
+	b.WriteString("### Pools that keep little price history\n\n")
+	b.WriteString("A move needs GnoSwap's oracle to show where the price was over your whole wait. A pool that keeps a single observation can only show that when no swap landed in the window, so in a busy pool a move may wait longer than you set. ")
+	b.WriteString("Anyone can make a pool keep more history with [IncreaseObservationCardinalityNext](/r/gnoswap/pool$help&func=IncreaseObservationCardinalityNext) on GnoSwap's pool realm; each extra slot costs about 0.09 GNOT of storage, paid once.\n")
 	return b.String()
 }
 
@@ -273,8 +276,11 @@ func moveSummary(g *Guard, m *Move) string {
 func moveStory(g *Guard, m *Move) string {
 	s := ufmt.Sprintf("The price went **%s** the range %s (tick %d; its %d-min average was tick %d). ",
 		sideWords(m.Side), fmtRange(g, m.OldLower, m.OldUpper), m.Spot, g.Rules.WaitMinutes, m.Average)
-	if m.Rewards != "" {
-		s += "Unstaked it and sent " + m.Rewards + " of staking rewards to the owner. "
+	switch {
+	case m.Rewards != "":
+		s += "Unstaked it from GnoSwap's staker and sent " + m.Rewards + " of staking rewards to the owner. "
+	case m.Unstaked:
+		s += "Unstaked it from GnoSwap's staker (no rewards were due). "
 	}
 	s += "Took out " + pair(g, m.Out0, m.Out1)
 	if m.Fee0 > 0 || m.Fee1 > 0 {
@@ -296,9 +302,12 @@ func moveStory(g *Guard, m *Move) string {
 	}
 	s += ufmt.Sprintf("Put %s into the new range **%s** %s. ", pair(g, m.In0, m.In1), fmtRange(g, m.NewLower, m.NewUpper), priceUnit(g))
 	if m.Back0 > 0 || m.Back1 > 0 {
-		s += "Sent " + pair(g, m.Back0, m.Back1) + " that did not fit back to the owner."
+		s += "Sent " + pair(g, m.Back0, m.Back1) + " that did not fit back to the owner. "
 	}
-	return s
+	if m.Restaked {
+		s += "Staked it again."
+	}
+	return strings.TrimSpace(s)
 }
 
 func tipWords(g *Guard, m *Move) string {
