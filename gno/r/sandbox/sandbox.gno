@@ -38,9 +38,8 @@ const (
 	fee     = uint32(10000)
 	poolKey = token0 + ":" + token1 + ":10000"
 
-	// homeTick is the middle of the demo pool's deep liquidity. A push always
-	// heads toward it, so the price stays where the pool is deep.
-	homeTick int32 = 14000
+	// A push never aims outside the demo pool's deep liquidity, so the price
+	// stays where a small swap moves it a little.
 	deepLow  int32 = 13000
 	deepHigh int32 = 15000
 
@@ -52,8 +51,8 @@ const (
 	pushMargin int32 = 20          // ticks past the range edge a push aims for
 	pushMax0   int64 = 30_000_000  // the most one push may sell: 30 GNOT
 	pushMax1   int64 = 120_000_000 // or 120 GNS
-	pushLow0   int64 = 3_000_000   // below 3 GNOT, push the other way if possible
-	pushLow1   int64 = 12_000_000  // below 12 GNS, likewise
+	pushLow0   int64 = 3_000_000   // with less than 3 GNOT, push the other way if possible
+	pushLow1   int64 = 12_000_000  // with less than 12 GNS, likewise
 
 	listKept = 12
 )
@@ -129,10 +128,11 @@ func GetPosition(cur realm) uint64 {
 }
 
 // PushPrice moves the demo pool's price just outside the range of a position
-// Range Keeper holds, by swapping the sandbox's own tokens. It pushes toward
-// the middle of the pool's deep liquidity. Range Keeper then sees the price
-// outside the range, and once it has stayed out for the owner's wait, a
-// keeper can move the position.
+// Range Keeper holds, by swapping the sandbox's own tokens. It pushes past
+// the nearer edge (see pushDirection), and if the sandbox runs short before
+// the price leaves the range, the whole push is undone. Range Keeper then
+// sees the price outside the range, and once it has stayed out for the
+// owner's wait, a keeper can move the position.
 func PushPrice(cur realm, positionId uint64) string {
 	assertOpen()
 	owner, err := gnft.OwnerOf(grc721.TokenID(strconv.FormatUint(positionId, 10)))
@@ -158,19 +158,8 @@ func PushPrice(cur realm, positionId uint64) string {
 		panic("the price is already outside this position's range")
 	}
 
-	// Selling GNOT lowers the price; selling GNS raises it. A push heads for
-	// the middle of the deep liquidity, unless the sandbox is short of the
-	// token that would take and the other way keeps the price in deep water.
-	sell0 := from >= homeTick
-	if balanceOf(sellToken(sell0), cur.Address()) < pushLow(sell0) {
-		other := lower - pushMargin
-		if sell0 {
-			other = upper + pushMargin
-		}
-		if other >= deepLow && other <= deepHigh && balanceOf(sellToken(!sell0), cur.Address()) >= pushLow(!sell0) {
-			sell0 = !sell0
-		}
-	}
+	sell0 := pushDirection(from, lower, upper,
+		balanceOf(token0, cur.Address()), balanceOf(token1, cur.Address()))
 	in, out, most, target := token0, token1, pushMax0, lower-pushMargin
 	if !sell0 {
 		in, out, most, target = token1, token0, pushMax1, upper+pushMargin
@@ -196,6 +185,10 @@ func PushPrice(cur realm, positionId uint64) string {
 	approve(cur, in, routerAddr, 0)
 
 	to := spotTick()
+	if rm.SideOf(to, lower, upper) == rm.Inside {
+		// Undo the swap rather than spend the tokens on a push that missed.
+		panic("the sandbox ran short of " + symbolOf(in) + " to push the price out of this range; please try again later")
+	}
 	sold, _ := strconv.ParseInt(soldStr, 10, 64)
 	if sold < 0 {
 		sold = -sold
@@ -244,18 +237,24 @@ func assertOpen() {
 	}
 }
 
-func sellToken(sell0 bool) string {
-	if sell0 {
-		return token0
+// pushDirection says which way a push goes: true to sell GNOT and lower the
+// price below the range, false to sell GNS and raise it above. It aims for
+// the nearer edge, which costs the least, unless that target is outside the
+// pool's deep liquidity or the sandbox is short of the token it would sell
+// while the other way has neither problem.
+func pushDirection(from, lower, upper int32, have0, have1 int64) bool {
+	down, up := lower-pushMargin, upper+pushMargin
+	sell0 := from-down <= up-from
+	ok := func(sell0 bool) bool {
+		if sell0 {
+			return down >= deepLow && have0 >= pushLow0
+		}
+		return up <= deepHigh && have1 >= pushLow1
 	}
-	return token1
-}
-
-func pushLow(sell0 bool) int64 {
-	if sell0 {
-		return pushLow0
+	if !ok(sell0) && ok(!sell0) {
+		return !sell0
 	}
-	return pushLow1
+	return sell0
 }
 
 func spotTick() int32 {
