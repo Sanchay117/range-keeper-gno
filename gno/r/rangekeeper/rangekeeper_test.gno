@@ -34,8 +34,12 @@ func TestRulesLimits(t *testing.T) {
 
 func TestWords(t *testing.T) {
 	cases := []struct{ got, want string }{
-		{spreadWords(500), "-4.9% to +5.1%"}, // 1.0001^±500 = 0.9512, 1.0513
-		{spreadWords(100), "-1.0% to +1.0%"}, // 0.9900, 1.0100
+		// Width is 2×spread rounded to whole spacings, at least one.
+		{widthWords(500, 60), "10.7%"},  // 17 steps, 1020 ticks: 1.0001^1020 = 1.1074
+		{widthWords(100, 200), "2.0%"},  // the judge's case: one step, 200 ticks
+		{widthWords(300, 200), "6.1%"},  // 3 steps, 600 ticks: 1.0618
+		{widthWords(10, 60), "0.6%"},    // narrower than a step still gets one
+		{widthWords(500, 0), "?"},
 		{bpsPct(150), "1.5"},
 		{bpsPct(5), "0.05"},
 		{bpsPct(100), "1"},

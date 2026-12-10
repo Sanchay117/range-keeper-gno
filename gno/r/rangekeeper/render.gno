@@ -50,31 +50,30 @@ func renderHome() string {
 		if st.Side != rm.Inside {
 			outside++
 		}
-		rows += ufmt.Sprintf("| [#%d](%s) | %s | %s | %s | %s | %d |\n",
+		// A list, not a table: six columns break apart at phone width.
+		rows += ufmt.Sprintf("- [#%d](%s) %s: range %s %s, price %s, %s, %s\n",
 			g.ID, link("position/"+strconv.FormatUint(g.ID, 10)),
-			poolName(g), fmtRange(g, g.Lower, g.Upper), fmtPrice(g, st.Spot),
-			shortStatus(st), g.Count)
+			poolName(g), fmtRange(g, g.Lower, g.Upper), priceUnit(g), fmtPrice(g, st.Spot),
+			shortStatus(st), plural(g.Count, "move", "moves"))
 		return false
 	})
 
 	b.WriteString(ufmt.Sprintf("**%s** looked after, **%d** out of range right now, **%s** made.\n\n",
 		plural(active, "position", "positions"), outside, plural(totalMoves, "move", "moves")))
+	if sandboxPath != "" {
+		b.WriteString("<gno-button href=\"" + strings.TrimPrefix(sandboxPath, "gno.land") + "\" label=\"Try it in 5 minutes with a demo position\" />\n\n")
+	}
 	b.WriteString("<gno-columns>\n")
 	b.WriteString("### 1. Approve\nLet this realm hold your position NFT: one call on GnoSwap's gnft realm.\n\n<gno-columns-sep>\n\n")
 	b.WriteString("### 2. Deposit\nChoose how wide a new range should be, how long to wait, your slippage limit and the keeper tip.\n\n<gno-columns-sep>\n\n")
 	b.WriteString("### 3. Keep earning\nWhen the price stays out, a keeper moves your range back. Fees, rewards and anything left over go to you.\n")
 	b.WriteString("</gno-columns>\n\n")
-	b.WriteString(ufmt.Sprintf("[Deposit a position](%s) · [Run a keeper](%s)", link("deposit"), link("keepers")))
-	if sandboxPath != "" {
-		b.WriteString(ufmt.Sprintf(" · **[Try it in 5 minutes with a demo position](%s)**", strings.TrimPrefix(sandboxPath, "gno.land")))
-	}
-	b.WriteString("\n\n")
+	b.WriteString(ufmt.Sprintf("[Deposit a position](%s) · [Run a keeper](%s)\n\n", link("deposit"), link("keepers")))
 
 	b.WriteString("## Positions\n\n")
 	if rows == "" {
 		b.WriteString("None yet.\n\n")
 	} else {
-		b.WriteString("| Position | Pool | Range | Price now | Status | Moves |\n| --- | --- | --- | --- | --- | --- |\n")
 		b.WriteString(rows + "\n")
 	}
 
@@ -129,7 +128,7 @@ func renderPosition(id uint64) string {
 	b.WriteString(ufmt.Sprintf("| Moves | %d |\n\n", g.Count))
 
 	b.WriteString("### Rules\n\n")
-	b.WriteString(rulesWords(g.Rules) + "\n\n")
+	b.WriteString(rulesWords(g) + "\n\n")
 
 	if g.Active {
 		b.WriteString("### Move it\n\n")
@@ -176,7 +175,8 @@ func renderDeposit() string {
 	b.WriteString("### 2. Deposit it with your rules\n\n")
 	b.WriteString(rulesForm("Deposit", "", Rules{SpreadBps: 500, WaitMinutes: 30, SlippageBps: 100, TipBps: 5}))
 	b.WriteString("\nWhat the rules mean:\n\n")
-	b.WriteString("- **spreadBps**: how far a new range reaches each side of the price, in basis points. 500 is about ±5%. Narrower earns more per token but leaves the range sooner.\n")
+	b.WriteString("- **spreadBps**: how far a new range reaches each side of the price, in basis points. 500 is about ±5%. Narrower earns more per token but leaves the range sooner. ")
+	b.WriteString("Ranges come in steps of the pool's tick spacing (60 ticks, about 0.6%, in 0.3% pools; 200 ticks, about 2%, in 1% pools), so a narrow spread gets the nearest whole number of steps, at least one.\n")
 	b.WriteString("- **waitMinutes**: how long the price must stay outside your range, by GnoSwap's oracle, before a keeper may move it. Longer waits skip short spikes.\n")
 	b.WriteString("- **slippageBps**: the most a move may lose against the oracle price. 100 is 1%.\n")
 	b.WriteString("- **tipBps**: what a keeper earns for a move, as a share of the position. 5 is 0.05%. No tip is paid when you move it yourself.\n")
@@ -247,9 +247,11 @@ func plural(n int, one, many string) string {
 	return strconv.Itoa(n) + " " + many
 }
 
-func rulesWords(r Rules) string {
-	s := ufmt.Sprintf("When the price has stayed outside the range for **%d min**, a keeper may move it to a new range from **%s** around the price. ",
-		r.WaitMinutes, spreadWords(r.SpreadBps))
+func rulesWords(g *Guard) string {
+	r := g.Rules
+	s := ufmt.Sprintf("When the price has stayed outside the range for **%d min**, a keeper may move it to a new range about **%s wide** around the price ",
+		r.WaitMinutes, widthWords(r.SpreadBps, g.Spacing))
+	s += ufmt.Sprintf("(ranges come in steps of this pool's tick spacing, %d ticks, so the price sits within half a step of the middle). ", g.Spacing)
 	s += ufmt.Sprintf("The swap may lose at most **%s%%** against GnoSwap's oracle price, and the keeper earns **%s%%** of the position. ",
 		bpsPct(r.SlippageBps), bpsPct(r.TipBps))
 	if r.Restake {

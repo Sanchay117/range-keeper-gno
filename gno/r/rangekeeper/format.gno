@@ -53,10 +53,21 @@ func fmtRange(g *Guard, lower, upper int32) string {
 	return fmtPrice(g, lower) + " to " + fmtPrice(g, upper)
 }
 
-// spreadWords prints how far a spread reaches: "-4.9% to +5.1%".
-func spreadWords(spreadBps uint64) string {
-	t := int32(spreadBps)
-	return "-" + pctFromTicks(-t) + "% to +" + pctFromTicks(t) + "%"
+// widthWords prints how wide a new range really is, as a percentage of the
+// price: "10.7%". A range is 2×spread ticks rounded to whole tick spacings,
+// at least one, the same rounding rangemath.Centered applies.
+func widthWords(spreadBps uint64, spacing int32) string {
+	if spacing <= 0 {
+		return "?"
+	}
+	steps := (2*int64(spreadBps) + int64(spacing)/2) / int64(spacing)
+	if steps < 1 {
+		steps = 1
+	}
+	if steps*int64(spacing) > int64(rm.MaxTick) {
+		return "?"
+	}
+	return pctFromTicks(int32(steps) * spacing) + "%"
 }
 
 // pctFromTicks prints |1.0001^ticks - 1| as a percentage with one decimal.

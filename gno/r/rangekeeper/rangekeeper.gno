@@ -417,6 +417,27 @@ func Ready() string {
 	return out
 }
 
+// MoveCount returns how many times a position has been moved here, or 0 if
+// it is not deposited.
+func MoveCount(positionId uint64) int {
+	g := getGuard(positionId)
+	if g == nil {
+		return 0
+	}
+	return g.Count
+}
+
+// LastMove describes a position's latest move in one line, or returns ""
+// if it has not been moved.
+func LastMove(positionId uint64) string {
+	g := getGuard(positionId)
+	if g == nil || len(g.Moves) == 0 {
+		return ""
+	}
+	m := g.Moves[len(g.Moves)-1]
+	return fmtTime(m.Time) + ": " + moveSummary(g, m)
+}
+
 // Address returns this realm's address: the one to approve in gnft before
 // depositing.
 func Address() address {
