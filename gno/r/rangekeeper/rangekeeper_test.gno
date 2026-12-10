@@ -40,6 +40,8 @@ func TestWords(t *testing.T) {
 		{widthWords(300, 200), "6.1%"},  // 3 steps, 600 ticks: 1.0618
 		{widthWords(10, 60), "0.6%"},    // narrower than a step still gets one
 		{widthWords(500, 0), "?"},
+		{fmtAmount(wugnotKey, 40), "under 0.0001 GNOT"}, // dust never reads "0"
+		{fmtAmount(wugnotKey, 1_500_000), "1.5 GNOT"},
 		{bpsPct(150), "1.5"},
 		{bpsPct(5), "0.05"},
 		{bpsPct(100), "1"},

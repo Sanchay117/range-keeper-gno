@@ -30,10 +30,15 @@ func symbol(tokenKey string) string {
 	return s
 }
 
-// fmtAmount prints a token amount with its symbol, at most 4 decimals.
+// fmtAmount prints a token amount with its symbol, at most 4 decimals. A
+// positive amount too small to show reads "under 0.0001", never "0".
 func fmtAmount(tokenKey string, amount int64) string {
 	sym, dec := tokenInfo(tokenKey)
-	return trimDecimals(rm.FormatFixed(u256.NewUintFromInt64(amount), dec), 4) + " " + sym
+	s := trimDecimals(rm.FormatFixed(u256.NewUintFromInt64(amount), dec), 4)
+	if amount > 0 && strings.Trim(s, "0.") == "" {
+		s = "under 0.0001"
+	}
+	return s + " " + sym
 }
 
 // fmtPrice prints the price of token0 in token1 at a tick: "4.0573".
