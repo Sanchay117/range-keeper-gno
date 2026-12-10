@@ -177,7 +177,7 @@ function check(addr) {
   }
   const out = mine.filter((p) => p.side !== 'inside').length;
   box.innerHTML = `<p class="result-msg"><strong>${mine.length} position${mine.length === 1 ? '' : 's'}, ${out} out of range.</strong> ` +
-    (out ? 'Range Keeper is not on mainnet yet, so it cannot move these for you today. <a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox">See how it would on Onyx</a>.' : mine.length === 1 ? 'It is earning.' : 'All of them are earning.') +
+    (out ? 'Range Keeper is not on mainnet yet, so it cannot move these for you today. <a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox">See how it would on Onyx</a>.' : mine.length === 1 ? 'It is earning.' : 'All of them are earning.') +
     `</p><ul class="rows">${mine.map(row).join('')}</ul>`;
 }
 

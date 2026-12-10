@@ -248,7 +248,7 @@ h2 { max-width: 22ch; margin: 14px 0 18px; font-weight: 500; font-size: clamp(30
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2" fill="var(--accent-soft)"/><path d="M2 7h20M2 17h20" stroke="var(--accent)" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="var(--ink)"/></svg>
     Range Keeper
   </a>
-  <div class="ctas"><a class="btn btn-sm btn-quiet" href="#check">Check mainnet</a><a class="btn btn-sm btn-primary" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox">Try it on Onyx</a></div>
+  <div class="ctas"><a class="btn btn-sm btn-quiet" href="#check">Check mainnet</a><a class="btn btn-sm btn-primary" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox">Try it on Onyx</a></div>
 </header>
 
 <main>
@@ -259,7 +259,7 @@ h2 { max-width: 22ch; margin: 14px 0 18px; font-weight: 500; font-size: clamp(30
       <h1><span class="in" style="--i:1">Price leaves.</span><span class="in" style="--i:2">Anyone moves it.</span><span class="in accent" style="--i:3">Only you withdraw.</span></h1>
       <p class="sub in" style="--i:4">Range Keeper is a Gno realm that holds your GnoSwap position. When GnoSwap's own oracle agrees the price stayed outside your range for your chosen wait, any keeper can call <b>Rebalance</b> and earn your tip. Rebalance can only re-centre your range.</p>
       <div class="ctas in" style="--i:5">
-        <a class="btn btn-primary" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox">Try it with a demo position <span aria-hidden="true">&rarr;</span></a>
+        <a class="btn btn-primary" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox">Try it with a demo position <span aria-hidden="true">&rarr;</span></a>
         <a class="btn btn-night" href="#check">Check mainnet positions</a>
       </div>
     </div>
@@ -312,7 +312,7 @@ h2 { max-width: 22ch; margin: 14px 0 18px; font-weight: 500; font-size: clamp(30
 <section class="sec sec-alt">
   <div class="head-row">
     <div><p class="eyebrow">How a move works</p><h2>Two calls from you. The rest is a keeper's job.</h2></div>
-    <a class="more" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper$source">Read the realm's source &rarr;</a>
+    <a class="more" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3$source">Read the realm's source &rarr;</a>
   </div>
   <div class="steps" style="margin-top:28px">
     <div class="card step"><div class="n">01</div><h3>Approve</h3><p>Let the realm hold your position NFT: one Approve call on GnoSwap's gnft realm. Nothing else of yours is touched.</p></div>
@@ -347,15 +347,15 @@ h2 { max-width: 22ch; margin: 14px 0 18px; font-weight: 500; font-size: clamp(30
   <p class="eyebrow">Three ways to check</p>
   <h2>Don't take the page's word for it.</h2>
   <div class="checks" style="margin-top:28px">
-    <a class="card check" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox">
+    <a class="card check" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox">
       <span class="k">Try it</span><h3>Get a demo position</h3>
       <p>The sandbox gives you a small position in a demo pool. Hand it to Range Keeper, push the demo price out of its range, and watch a keeper move it back.</p>
       <footer>Onyx testnet · about 5 minutes · Adena or gnokey, free test GNOT</footer>
     </a>
-    <a class="card check" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper:position/17">
+    <a class="card check" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3:position/23">
       <span class="k">Watch it</span><h3>Read a real move</h3>
       <p>Every move is written to the realm in plain words: what the price did, what was sold at what floor, and what came back to the owner.</p>
-      <footer>Onyx testnet · position #17's history</footer>
+      <footer>Onyx testnet · position #23's staked move</footer>
     </a>
     <a class="card check" href="#check">
       <span class="k">Check it</span><h3>See mainnet as it is</h3>
@@ -394,8 +394,8 @@ h2 { max-width: 22ch; margin: 14px 0 18px; font-weight: 500; font-size: clamp(30
 <section class="close">
   <h2><span style="display:block">Your range follows the price.</span><span style="display:block">Your position stays yours.</span></h2>
   <div class="ctas">
-    <a class="btn btn-primary" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper">Open Range Keeper on Onyx <span aria-hidden="true">&rarr;</span></a>
-    <a class="btn btn-quiet" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox">Try it with a demo position</a>
+    <a class="btn btn-primary" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3">Open Range Keeper on Onyx <span aria-hidden="true">&rarr;</span></a>
+    <a class="btn btn-quiet" href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox">Try it with a demo position</a>
   </div>
 </section>
 </main>
@@ -409,16 +409,16 @@ h2 { max-width: 22ch; margin: 14px 0 18px; font-weight: 500; font-size: clamp(30
   <div>
     <h4>Source</h4>
     <ul>
-      <li><a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper$source">Realm source</a></li>
+      <li><a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3$source">Realm source</a></li>
       <li><a href="https://onyx.testnets.gno.land/p/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangemath$source">Range maths package</a></li>
-      <li><a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox$source">Sandbox source</a></li>
+      <li><a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox$source">Sandbox source</a></li>
     </ul>
   </div>
   <div>
     <h4>On chain</h4>
     <ul>
-      <li><a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper">Realm on Onyx</a></li>
-      <li><a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox">Sandbox on Onyx</a></li>
+      <li><a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3">Realm on Onyx</a></li>
+      <li><a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox">Sandbox on Onyx</a></li>
       <li><a href="https://gno.land/r/gnoswap/position">GnoSwap positions on mainnet</a></li>
     </ul>
   </div>

@@ -9,8 +9,11 @@ const defaults = {
   mm: "g1nrsjazveeqwtn2gh8nhm7u8y4xewgm7l4ut9rn",
   keeper: "g1udq0zq8ewha2a47tz4ygqakkdcxxx027p0dqeg",
   judge: "g1z48m5ms9apzrnd4xld5sy92equn5ja883snu8c",
-  rangekeeper: "g1fqxxwcf29dzuusu75dljh0fcg5pr2jzukjghkh",
-  sandbox: "g1jmd34g6dt9rdlrrng4kw8a7hev24gy9mszmpzr",
+  fund: "g1zmhh4zhujf62jp8kcd6mvk2t46mkhpk4snzcnp",
+  rangekeeper: "g13j6rjpznwqyk903c634sghaqstx2wq89z20ud5",
+  "rangekeeper (v1)": "g1fqxxwcf29dzuusu75dljh0fcg5pr2jzukjghkh",
+  sandbox: "g1qzs580eslagsw4pk5794lqapz0388ug43e66jc",
+  "sandbox (v1)": "g1jmd34g6dt9rdlrrng4kw8a7hev24gy9mszmpzr",
 };
 const args = process.argv.slice(2);
 const list = args.length ? Object.fromEntries(args.map((a) => a.split("="))) : defaults;

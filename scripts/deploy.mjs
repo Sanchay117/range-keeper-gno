@@ -10,6 +10,11 @@
 // .../d2/rangekeeper/sandbox, with imports rewritten to match. No suffix
 // publishes the real paths. Test files are left out.
 //
+// A release that changes the realm but not rangemath goes out under a version
+// after the realm's name, the usual Gno way: RK_VERSION=v2 publishes
+// .../rangekeeper/v2 and .../rangekeeper/v2/sandbox, still importing the
+// published rangemath. Run it with names "rangekeeper,sandbox".
+//
 // Onyx enables a new package a minute or so after it is deployed, so the
 // script waits until each one can be read before deploying the next.
 import fs from "node:fs";
@@ -27,6 +32,7 @@ const NS = "g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf";
 const REMOTE = process.env.REMOTE || "https://rpc.onyx.testnets.gno.land:443";
 const CHAIN = process.env.CHAIN || "onyx-1";
 const tag = suffix ? suffix + "/" : "";
+const version = process.env.RK_VERSION ? "/" + process.env.RK_VERSION : "";
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 
 const all = {
@@ -45,7 +51,7 @@ const pkgs = names.split(",").map((n) => {
 // The sandbox path sits under the realm's path, so one rename covers both.
 const renames = [
   [`gno.land/p/${NS}/rangemath`, `gno.land/p/${NS}/${tag}rangemath`],
-  [`gno.land/r/${NS}/rangekeeper`, `gno.land/r/${NS}/${tag}rangekeeper`],
+  [`gno.land/r/${NS}/rangekeeper`, `gno.land/r/${NS}/${tag}rangekeeper${version}`],
 ];
 const rename = (s) => renames.reduce((acc, [a, b]) => acc.split(a).join(b), s);
 

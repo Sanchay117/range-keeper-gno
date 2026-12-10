@@ -2,9 +2,9 @@
 
 Keeps GnoSwap liquidity in range on gno.land. When the price stays outside your range, any keeper can move it back for the tip you set. Only you can withdraw.
 
-- **Try it, no setup beyond a test wallet (about 5 minutes):** [the sandbox on Onyx](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox)
-- **The realm:** [gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper) on Onyx testnet
-- **A real move, told in words:** [position #17's history](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper:position/17)
+- **Try it, no setup beyond a test wallet (about 5 minutes):** [the sandbox on Onyx](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox)
+- **The realm:** [gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3) on Onyx testnet
+- **A staked move, told in words:** [position #23's history](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3:position/23)
 - **Live mainnet check:** [`site/`](site/), a static page that reads every GnoSwap position on mainnet from your browser
 
 ## The problem
@@ -31,7 +31,7 @@ Range Keeper is a Gno realm that holds your position NFT and re-centres it on th
 
 | Rule | Range | Meaning |
 |---|---|---|
-| `spreadBps` | 10 to 20,000 | How far a new range reaches each side of the price (500 is about ±5%) |
+| `spreadBps` | 10 to 20,000 | How far a new range reaches each side of the price (500 is about ±5%), rounded to whole tick spacings: 60 ticks (about 0.6%) in 0.3% pools, 200 (about 2%) in 1% pools |
 | `waitMinutes` | 1 to 1,440 | How long the price must stay outside before a move |
 | `slippageBps` | 5 to 500 | The most a move's swap may lose against the oracle's one-minute average |
 | `tipBps` | 0 to 50 | What a keeper earns per move, as a share of the position |
@@ -53,9 +53,11 @@ If another keeper got there first, or the price came back, `Rebalance` refuses a
 
 ## Proof, on Onyx (Dec 9 to 10 2026)
 
-- **The deployed realm's first move:** position #17 at block 1,748,600, moved by our keeper bot (`scripts/keeper.mjs`) for 323 million gas. The price had gone above the range. The realm sold 2.93 GNS for 0.706 GNOT (the oracle floor was 0.697 GNOT), put 0.7055 GNOT and 3.66 GNS into the new range, and sent the 0.0001 GNOT that didn't fit back to the owner.
-- **A staked move in GnoSwap's main GNOT/GNS pool**, on a dev build: unstake, collect, re-centre and stake again in one transaction at block 1,748,477, 397 million gas.
-- **The full judge path with a brand-new key:** faucet, demo position, Approve, Deposit, push the demo price, keeper move. The move left 0.0015 GNOT over, returned to the owner.
+These are test moves we set up ourselves on testnet, not outside users.
+
+- **A staked move in the deployed realm:** position #23 in GnoSwap's GNOT/GNS 0.3% pool, the pool its staker rewards. We opened it just above the price and deposited it staked. The price had already been below it for longer than its 5-minute wait, so our keeper bot (`scripts/keeper.mjs`) moved it at its next check: block 1,750,803, 377 million gas. In one transaction the realm unstaked it, took out 0.9999 GNOT, paid the 0.0009 GNOT tip, sold 0.4563 GNOT for 1.8106 GNS (the oracle floor was 1.7925 GNS), put the rest back around the price and staked it again. [Its page](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3:position/23) tells the same story.
+- **The first move, in the first release:** position #17 at block 1,748,600, after the price went above its range: 323 million gas, sold 2.93 GNS for 0.706 GNOT against an oracle floor of 0.697.
+- **The judge path with a brand-new key**, run by a reviewer who had not seen the code: faucet, demo position, Approve, Deposit, push the demo price. Our keeper bot moved the position 1 min 24 s after the push.
 - **Refusals we checked:** a stranger's `Withdraw`, a `Rebalance` before the wait was over, `restake` on a pool with no rewards (GnoSwap refuses it), and the owner's `Withdraw` of a staked position (it works).
 - After every move the realm held zero tokens.
 
@@ -69,7 +71,7 @@ If another keeper got there first, or the price came back, `Rebalance` refuses a
 
 ## Try it
 
-The [sandbox](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox) is a separate realm for testing on Onyx only. It gives each address one small position a day in a demo GNOT/GNS pool, and a `PushPrice` button that moves the demo pool's price just past your range, because the demo pool has no other traders. Each step's page links a prefilled form. With [Adena](https://adena.app) the form signs in the browser; without it, gnoweb shows the `gnokey` command. Test GNOT comes from the [Onyx faucet](https://faucet.gno.land).
+The [sandbox](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox) is a separate realm for testing on Onyx only. It gives each address one small position a day in a demo pool, a GNOT/GNS 1% pool we opened on GnoSwap's Onyx contracts and added liquidity to, and a `PushPrice` button that moves that pool's price just past your range, because nobody else trades there. Range Keeper never calls the sandbox: a move after a push passes the same oracle checks as any other. Each step's page links a prefilled form. With [Adena](https://adena.app) the form signs in the browser; without it, gnoweb shows the `gnokey` command. The four steps cost up to about 6 test GNOT in gas and storage; the [Onyx faucet](https://faucet.gno.land) gives 50.
 
 ## Run a keeper
 
@@ -85,7 +87,7 @@ It asks `Ready()` for work and calls `Rebalance` on each id. It signs with a loc
 |---|---|
 | `gno/p/rangemath` | Pure maths: centred ranges rounded to the tick spacing, a swap plan that accounts for its own price impact, and the minimum output from an oracle price. 13 tests. |
 | `gno/r/rangekeeper` | The realm: custody, rules, the readiness check, `Rebalance`, and the pages. |
-| `gno/r/sandbox` | Demo positions and the demo price pusher. Onyx only. |
+| `gno/r/sandbox` | Demo positions and the demo price pusher. Onyx only. Its publisher can `Retire` it, which hands its demo tokens back for the next release; Range Keeper itself has no admin. |
 | `site/` | The static page with the live mainnet check. No build step. |
 | `scripts/` | `deploy.mjs`, `keeper.mjs`, `mainnet-ranges.mjs`, `balances.mjs`, and small query and transaction helpers. |
 
@@ -100,7 +102,9 @@ python3 -m http.server 4319 --directory site         # the page, at http://127.0
 | Package | Path |
 |---|---|
 | Range maths | `gno.land/p/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangemath` |
-| Realm | `gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper` (address `g1fqxxwcf29dzuusu75dljh0fcg5pr2jzukjghkh`) |
-| Sandbox | `gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/sandbox` |
+| Realm | `gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3` (address `g13j6rjpznwqyk903c634sghaqstx2wq89z20ud5`) |
+| Sandbox | `gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v3/sandbox` (address `g1qzs580eslagsw4pk5794lqapz0388ug43e66jc`) |
+
+Published Gno packages can't be replaced, so each fix ships under a new version and positions move across with `Withdraw` and `Deposit`. The first release (`.../rangekeeper`) and v2 are still on chain, unused. `RK_VERSION=v4 node scripts/deploy.mjs <key> "" rangekeeper,sandbox` publishes the next one.
 
 Built for the Gnome Tavern hackathon on gno.land.
