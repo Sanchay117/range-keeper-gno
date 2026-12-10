@@ -34,9 +34,12 @@ const all = {
   rangekeeper: { dir: "gno/r/rangekeeper", from: `gno.land/r/${NS}/rangekeeper`, gas: 500_000_000, deposit: "60000000ugnot" },
   sandbox: { dir: "gno/r/sandbox", from: `gno.land/r/${NS}/rangekeeper/sandbox`, gas: 300_000_000, deposit: "30000000ugnot" },
 };
+// A name may carry a version to publish under, as in "sandbox/v2", when a
+// path is already taken.
 const pkgs = names.split(",").map((n) => {
-  if (!all[n]) throw new Error(`unknown package ${n}`);
-  return all[n];
+  const [base, version] = n.split("/");
+  if (!all[base]) throw new Error(`unknown package ${base}`);
+  return version ? { ...all[base], from: `${all[base].from}/${version}` } : all[base];
 });
 
 // The sandbox path sits under the realm's path, so one rename covers both.
@@ -46,13 +49,15 @@ const renames = [
 ];
 const rename = (s) => renames.reduce((acc, [a, b]) => acc.split(a).join(b), s);
 
+// Onyx's enabler has been seen to skip a package added in the same block as
+// another one, so a package that stays dark this long needs a new path.
 async function waitLive(pkgpath) {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 30; i++) {
     const res = await abci("vm/qfile", pkgpath).catch(() => null);
     if (res && res.ok) return;
     await new Promise((r) => setTimeout(r, 10_000));
   }
-  throw new Error(`${pkgpath} was not live after about 7 minutes`);
+  throw new Error(`${pkgpath} was not enabled after 5 minutes: check https://gpas.onyx.testnets.gno.land/?path=${pkgpath}, and publish under a version (name/v2) if it was skipped`);
 }
 
 const password = fs.readFileSync(path.join(os.homedir(), ".gno/range-keeper/password"));

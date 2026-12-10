@@ -30,7 +30,12 @@ var (
 func init(cur realm) {
 	selfPath = cur.PkgPath()
 	selfAddr = cur.Address()
-	keeperPath = strings.TrimSuffix(selfPath, "/sandbox")
+	// The sandbox lives at <range keeper path>/sandbox, or under a version
+	// below that (/sandbox/v2) if a path had to be published again.
+	keeperPath = selfPath
+	if i := strings.Index(selfPath, "/sandbox"); i > 0 {
+		keeperPath = selfPath[:i]
+	}
 }
 
 // Render serves the sandbox's pages on gnoweb.
