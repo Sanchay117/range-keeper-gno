@@ -5,7 +5,7 @@ Keeps GnoSwap liquidity in range on gno.land. When the price stays outside your 
 - **Try it, no setup beyond a test wallet (about 5 minutes):** [the sandbox on Onyx](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4/sandbox)
 - **The realm:** [gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4) on Onyx testnet
 - **A staked move, told in words:** [position #25's history](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4:position/25)
-- **Live mainnet check:** [`site/`](site/), a static page that reads every GnoSwap position on mainnet from your browser
+- **The site, with a live mainnet check:** [range-keeper-gno-site.vercel.app](https://range-keeper-gno-site.vercel.app/), which reads every GnoSwap position on mainnet from your browser and checks your own address
 
 ## The problem
 
@@ -89,7 +89,8 @@ It asks `Ready()` for work and calls `Rebalance` on each id. It signs with a loc
 | `gno/p/rangemath` | Pure maths: centred ranges rounded to the tick spacing, a swap plan that accounts for its own price impact, and the minimum output from an oracle price. 13 tests. |
 | `gno/r/rangekeeper` | The realm: custody, rules, the readiness check, `Rebalance`, and the pages. |
 | `gno/r/sandbox` | Demo positions and the demo price pusher. Onyx only. Its publisher can `Retire` it, which hands its demo tokens back for the next release; Range Keeper itself has no admin. |
-| `site/` | The static page with the live mainnet check. No build step. |
+| `site/` | The site, live at [range-keeper-gno-site.vercel.app](https://range-keeper-gno-site.vercel.app/): static HTML with the live mainnet check. Vercel serves this folder as it is. |
+| `web-src/` | The source of the hero's three.js scene. `npm install && npm run build` there writes `site/js/hero-scene.js`. |
 | `scripts/` | `deploy.mjs`, `keeper.mjs`, `mainnet-ranges.mjs`, `balances.mjs`, and small query and transaction helpers. |
 
 ```sh
