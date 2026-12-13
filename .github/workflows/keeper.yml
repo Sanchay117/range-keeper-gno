@@ -1,0 +1,107 @@
+# The keeper bot (scripts/keeper.mjs) on Onyx testnet, kept running without anyone's computer.
+#
+# Each run checks the realm every 30 seconds for about five and a half hours, then queues the
+# next run, which starts as soon as this one ends (the concurrency group lets one run keep at a
+# time). The hourly schedule also queues a run, so the chain starts again on its own if a run is
+# ever lost. After KEEP_UNTIL (judging is over) runs do nothing.
+#
+# Two repository secrets, both made by `gnokey export` on the keeper's machine:
+#   KEEPER_ARMOR       the keeper key's encrypted armor
+#   KEEPER_PASSPHRASE  the passphrase that armor was encrypted with
+name: Keeper
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: keeper
+  cancel-in-progress: false
+
+env:
+  # the gno commit whose gnokey this project was built and tested with
+  GNO_COMMIT: b58faede2f6164f75146addc34eeb30856488e2e
+  KEEP_UNTIL: "2026-12-23T00:00:00Z"
+
+jobs:
+  window:
+    runs-on: ubuntu-latest
+    outputs:
+      on: ${{ steps.check.outputs.on }}
+    steps:
+      - id: check
+        env:
+          HAS_KEY: ${{ secrets.KEEPER_ARMOR != '' && secrets.KEEPER_PASSPHRASE != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::notice::No keeper key yet: add the KEEPER_ARMOR and KEEPER_PASSPHRASE secrets."
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          elif [ "$(date -u +%s)" -ge "$(date -u -d "$KEEP_UNTIL" +%s)" ]; then
+            echo "Past $KEEP_UNTIL: judging is over, nothing to keep."
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  keep:
+    needs: window
+    if: needs.window.outputs.on == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache gnokey
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/gnokey-bin
+          key: gnokey-${{ env.GNO_COMMIT }}
+
+      - name: Fetch gno
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git init -q "$RUNNER_TEMP/gno"
+          git -C "$RUNNER_TEMP/gno" fetch -q --depth 1 https://github.com/gnolang/gno "$GNO_COMMIT"
+          git -C "$RUNNER_TEMP/gno" checkout -q FETCH_HEAD
+
+      - name: Set up Go
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ runner.temp }}/gno/go.mod
+          cache: false
+
+      - name: Build gnokey
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}/gno
+        run: go build -o "$HOME/gnokey-bin/gnokey" ./gno.land/cmd/gnokey
+
+      - name: Import the keeper key
+        env:
+          KEEPER_ARMOR: ${{ secrets.KEEPER_ARMOR }}
+          KEEPER_PASSPHRASE: ${{ secrets.KEEPER_PASSPHRASE }}
+        run: |
+          umask 077
+          printf '%s\n' "$KEEPER_ARMOR" > "$RUNNER_TEMP/keeper.armor"
+          printf '%s' "$KEEPER_PASSPHRASE" > "$RUNNER_TEMP/keeper.pass"
+          printf '%s\n%s\n%s\n' "$KEEPER_PASSPHRASE" "$KEEPER_PASSPHRASE" "$KEEPER_PASSPHRASE" \
+            | "$HOME/gnokey-bin/gnokey" import -insecure-password-stdin -name rk-keeper -armor-path "$RUNNER_TEMP/keeper.armor"
+          rm "$RUNNER_TEMP/keeper.armor"
+
+      - name: Keep
+        run: |
+          export GNOKEY="$HOME/gnokey-bin/gnokey" PASSWORD_FILE="$RUNNER_TEMP/keeper.pass"
+          # 330 minutes, then a clean stop (timeout exits 124) so the next run takes over
+          timeout 330m node scripts/keeper.mjs --every 30 || [ $? -eq 124 ]
+
+      # Queued only after a full run, so a run that fails early never starts a loop of failing runs.
+      - name: Queue the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run keeper.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

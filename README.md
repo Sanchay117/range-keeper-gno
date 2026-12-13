@@ -83,6 +83,8 @@ node scripts/keeper.mjs --every 30
 
 It asks `Ready()` for work and calls `Rebalance` on each id. It signs with a local `gnokey` key (`KEEPER_KEY`, default `rk-keeper`) and reads its password from `PASSWORD_FILE`. Measured on Onyx: 0.27 to 0.40 billion gas a move, including GnoSwap's own unstake, collect, swap, mint and stake.
 
+Our keeper runs on GitHub Actions ([`.github/workflows/keeper.yml`](.github/workflows/keeper.yml)): each run checks every 30 seconds for about five and a half hours and then queues the next, so its logs on the Actions tab show every move it makes. Anyone else can run the same script with their own key; the realm pays the tip to whoever moves a position first.
+
 ## Repository
 
 | Path | What it is |
