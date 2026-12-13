@@ -41,7 +41,8 @@ async function ready() {
 }
 
 async function rebalance(id) {
-  const password = fs.readFileSync(PASSWORD_FILE);
+  // gnokey reads the password up to a newline and fails without one
+  const password = fs.readFileSync(PASSWORD_FILE, "utf8").replace(/\n?$/, "\n");
   const cmd = [
     "maketx", "call", "-pkgpath", REALM, "-func", "Rebalance", "-args", id,
     "-gas-fee", `${Math.ceil(GAS / 1000)}ugnot`, "-gas-wanted", String(GAS),

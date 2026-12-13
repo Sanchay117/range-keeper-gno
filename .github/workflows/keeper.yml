@@ -89,7 +89,7 @@ jobs:
         run: |
           umask 077
           printf '%s\n' "$KEEPER_ARMOR" > "$RUNNER_TEMP/keeper.armor"
-          printf '%s' "$KEEPER_PASSPHRASE" > "$RUNNER_TEMP/keeper.pass"
+          printf '%s\n' "$KEEPER_PASSPHRASE" > "$RUNNER_TEMP/keeper.pass"
           printf '%s\n%s\n%s\n' "$KEEPER_PASSPHRASE" "$KEEPER_PASSPHRASE" "$KEEPER_PASSPHRASE" \
             | "$HOME/gnokey-bin/gnokey" import -insecure-password-stdin -name rk-keeper -armor-path "$RUNNER_TEMP/keeper.armor"
           rm "$RUNNER_TEMP/keeper.armor"
