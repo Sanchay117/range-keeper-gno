@@ -145,6 +145,12 @@
   /* the name across the close, sized for its 12 letters */
   .close__word { font-size: clamp(48px, 10.2vw, 148px); }
   @media (max-width: 639px) { .close__word { font-size: clamp(40px, 12vw, 64px); } }
+  /* on a short window the close grows past one screen, as it does on a tablet, rather than lay the
+     name over the links under it */
+  @media (min-width: 1280px) {
+    footer.closing { height: auto; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+    footer.closing > .wrap { flex: 1 0 auto; height: auto; }
+  }
 </style>
 </head>
 <body>
