@@ -53,11 +53,12 @@ If another keeper got there first, or the price came back, `Rebalance` refuses a
 
 ## Proof, on Onyx (Dec 9 to 10 2026)
 
-These are test moves we set up ourselves on testnet, not outside users.
+Every position here is one of our own test positions on testnet. The first move below we set up; the second followed other people's trades.
 
 - **A staked move in the deployed realm:** position #25 in GnoSwap's GNOT/GNS 0.3% pool, the pool its staker rewards. We opened it just above the price and deposited it staked. The price had already been below it for longer than its 5-minute wait, so our keeper bot (`scripts/keeper.mjs`) moved it at its next check: block 1,754,076, 381 million gas. In one transaction the realm unstaked it, took out 0.9999 GNOT, paid the 0.0009 GNOT tip, sold 0.4357 GNOT for 1.7288 GNS (the oracle floor was 1.7114 GNS), put the rest back around the price and staked it again. [Its page](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4:position/25) tells the same story.
+- **Moves after other people's trades:** between Dec 10 and Dec 13, other Onyx users traded in that 0.3% pool (we saw swaps from two addresses that aren't ours, at blocks 1,761,223 and 1,764,158), and the price ended below staked positions #21, #23 and #25. On Dec 13 our keeper bot moved all three back within 14 seconds (blocks 1,829,935 to 1,829,939, 412 to 420 million gas each). [#21's move](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4:position/21) also collected the 0.0023 GNOT of swap fees it had earned.
 - **The first move, in the first release:** position #17 at block 1,748,600, after the price went above its range: 323 million gas, sold 2.93 GNS for 0.706 GNOT against an oracle floor of 0.697.
-- **The judge path with a brand-new key**, run by a reviewer who had not seen the code: faucet, demo position, Approve, Deposit, push the demo price. Our keeper bot moved the position 1 min 24 s after the push.
+- **The judge path with a brand-new key**, run by a reviewer who had not seen the code: faucet, demo position, Approve, Deposit, push the demo price. Our keeper bot moved the position 1 min 24 s after the push. We ran the path again on v4 on Dec 13 (position #32): one push took the price out of range and the keeper moved it back at block 1,830,085.
 - **Refusals we checked:** a stranger's `Withdraw`, a `Rebalance` before the wait was over, `restake` on a pool with no rewards (GnoSwap refuses it), and the owner's `Withdraw` of a staked position (it works).
 - After every move the realm held zero tokens.
 
