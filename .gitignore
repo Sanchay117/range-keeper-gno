@@ -7,3 +7,10 @@ node_modules/
 out/
 film/
 tmp/
+
+# design checks
+.taste-skill/
+shots/
+site/.taste-skill/
+site/shots/
+site/tiles/

@@ -76,7 +76,6 @@ function away(p, tick) {
 const pctText = (pct) => (pct < 1 ? pct.toFixed(2) : pct < 10 ? pct.toFixed(1) : Math.round(pct).toLocaleString('en-US')) + '%';
 
 let state = null;      // filled once mainnet is read
-let pendingAddr = null; // an address typed before the read finished
 
 async function readMainnet() {
   const size = asInt(await qeval('gno.land/r/gnoswap/position.GetPositions().Size()'));
@@ -107,30 +106,31 @@ async function readMainnet() {
   return { positions, at: new Date() };
 }
 
-function renderPools(rows, smallPools) {
+function renderPools(rows, more) {
   $('pools').innerHTML = rows.map(([name, live, out]) => `
-    <li><div class="pool-top"><span>${esc(name)}</span><span>${live} live · ${out} out</span></div>
-    <div class="pool-bar"><i style="width:${live ? (100 * out) / live : 0}%"></i></div></li>`).join('') +
-    (smallPools ? `<li class="pools-note">Plus ${smallPools} pool${smallPools === 1 ? '' : 's'} with one or two positions.</li>` : '');
+    <li><div class="rk-pool__top"><span>${esc(name)}</span><span>${out} of ${live}</span></div>
+    <div class="rk-pool__bar"><i style="width:${live ? Math.round((100 * out) / live) : 0}%"></i></div></li>`).join('');
+  $('pools-more').textContent = more ? `Plus ${more} smaller pool${more === 1 ? '' : 's'}.` : '';
 }
 
 function row(p) {
-  const pill = p.side === 'inside'
-    ? '<span class="pill in">in range</span>'
-    : `<span class="pill out">${pctText(p.pct)} ${p.side}</span>`;
-  return `<li><a class="id" href="https://gno.land/r/gnoswap/position:id/${p.id}" target="_blank" rel="noopener">#${p.id}</a>` +
-    `<span class="pair">${esc(poolName(p.pool))}${p.staked ? '<span class="staked">staked</span>' : ''}</span>${pill}</li>`;
+  const where = p.side === 'inside'
+    ? '<span class="rk-away is-in">In range</span>'
+    : `<span class="rk-away">${pctText(p.pct)} ${p.side}</span>`;
+  return `<li><a class="rk-id" href="https://gno.land/r/gnoswap/position:id/${p.id}">#${p.id}</a>` +
+    `<span class="rk-pair">${esc(poolName(p.pool))}${p.staked ? ' · staked' : ''}</span>${where}</li>`;
 }
+
+const clock = (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 function showLive(s) {
   const out = s.positions.filter((p) => p.side !== 'inside');
   $('n-out').textContent = out.length.toLocaleString('en-US');
   $('n-live').textContent = s.positions.length.toLocaleString('en-US');
-  $('live-title').classList.remove('loading');
-  $('live-eyebrow').classList.add('is-live');
-  $('live-label').textContent = `Live · gno.land mainnet · read ${s.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  $('live-dot').classList.add('is-live');
+  $('live-label').textContent = `Live, read at ${clock(s.at)}`;
   const stakedOut = out.filter((p) => p.staked).length;
-  $('source-note').textContent = `Every GnoSwap position that still holds liquidity, read from rpc.gno.land by your browser just now. ${stakedOut} of the ${out.length} out of range are staked.`;
+  $('source-note').textContent = `Read from rpc.gno.land by your browser at ${clock(s.at)}. ${stakedOut} of the ${out.length} out of range are staked, so they earn neither swap fees nor GNS rewards.`;
 
   const byPool = new Map();
   for (const p of s.positions) {
@@ -140,57 +140,73 @@ function showLive(s) {
     byPool.set(p.pool, r);
   }
   const pools = [...byPool.values()].sort((a, b) => b[1] - a[1]);
-  renderPools(pools.filter((r) => r[1] >= 3), pools.filter((r) => r[1] < 3).length);
+  renderPools(pools.slice(0, 3), Math.max(0, pools.length - 3));
 
-  const furthest = [...out].sort((a, b) => b.pct - a.pct);
   // The very furthest are mostly in thin pools with wild prices; show the
   // furthest in each of the two busiest pools instead, which are the ones a
   // reader is likely to hold.
+  const furthest = [...out].sort((a, b) => b.pct - a.pct);
   const busiest = pools.slice(0, 2).map((r) => r[0]);
-  const picks = busiest.flatMap((name) => furthest.filter((p) => poolName(p.pool) === name).slice(0, 3));
-  $('furthest').innerHTML = picks.map(row).join('') || '<li><span class="id">0</span><span class="pair">Nothing is out of range right now.</span><span></span></li>';
+  const picks = busiest.flatMap((name) => furthest.filter((p) => poolName(p.pool) === name).slice(0, 2));
+  $('furthest').innerHTML = picks.map(row).join('') || '<li><span class="rk-id">0</span><span class="rk-pair">Nothing is out of range right now.</span><span></span></li>';
 }
 
 function showSnapshot(err) {
-  $('live-title').classList.remove('loading');
-  $('live-label').textContent = `gno.land mainnet · our reading from ${SNAPSHOT.at}`;
-  $('source-note').textContent = `rpc.gno.land did not answer just now (${err.message}), so these numbers are our own reading from ${SNAPSHOT.at}. Reload to try again.`;
-  renderPools(SNAPSHOT.pools, SNAPSHOT.smallPools);
-  $('furthest').innerHTML = '<li><span class="id">…</span><span class="pair">Needs a live read. Reload to try again.</span><span></span></li>';
+  $('live-label').textContent = `${SNAPSHOT.at}`;
+  $('source-note').textContent = `rpc.gno.land did not answer just now (${err.message}), so these are our own numbers from ${SNAPSHOT.at}. Reload to try again.`;
+  renderPools(SNAPSHOT.pools.slice(0, 3), SNAPSHOT.smallPools + SNAPSHOT.pools.length - 3);
+  $('furthest').innerHTML = '<li><span class="rk-id">…</span><span class="rk-pair">Needs a live read</span><span></span></li>';
 }
 
-function check(addr) {
+function fieldError(on) {
+  $('addr').setAttribute('aria-invalid', on ? 'true' : 'false');
+  $('addr-err').hidden = !on;
+}
+
+function showMine(addr) {
   const box = $('result');
-  if (!/^g1[a-z0-9]{38}$/.test(addr)) {
-    box.innerHTML = '<p class="result-msg">That does not look like a gno.land address. They start with g1 and are 40 characters long.</p>';
-    return;
-  }
-  if (!state) {
-    pendingAddr = addr;
-    box.innerHTML = '<p class="result-msg">Still reading mainnet. Your positions will show here in a moment.</p>';
-    return;
-  }
   const mine = state.positions.filter((p) => p.holder === addr).sort((a, b) => (a.side === 'inside') - (b.side === 'inside') || b.pct - a.pct);
   if (!mine.length) {
-    box.innerHTML = '<p class="result-msg">No live GnoSwap positions for this address. Positions with no liquidity left are not counted.</p>';
+    $('check-status').textContent = 'No live GnoSwap positions for this address. Positions with no liquidity left are not counted.';
+    box.innerHTML = '';
     return;
   }
   const out = mine.filter((p) => p.side !== 'inside').length;
-  box.innerHTML = `<p class="result-msg"><strong>${mine.length} position${mine.length === 1 ? '' : 's'}, ${out} out of range.</strong> ` +
-    (out ? 'Range Keeper is not on mainnet yet, so it cannot move these for you today. <a href="https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4/sandbox">See how it would on Onyx</a>.' : mine.length === 1 ? 'It is earning.' : 'All of them are earning.') +
-    `</p><ul class="rows">${mine.map(row).join('')}</ul>`;
+  $('check-status').textContent = `${mine.length} position${mine.length === 1 ? '' : 's'}, ${out} out of range. ` +
+    (out ? 'Range Keeper is not on mainnet yet, so it cannot move these for you today.' : mine.length === 1 ? 'It is earning.' : 'All of them are earning.');
+  const shown = mine.slice(0, 4).map((p) => `<li><a class="link" href="https://gno.land/r/gnoswap/position:id/${p.id}">#${p.id} ${esc(poolName(p.pool))}</a>` +
+    `<span class="rk-away">${p.side === 'inside' ? 'In range' : `${pctText(p.pct)} ${p.side}`}</span></li>`).join('');
+  box.innerHTML = `<ul class="rk-mine">${shown}</ul>` + (mine.length > 4 ? `<p class="rk-more">And ${mine.length - 4} more.</p>` : '');
 }
 
-$('check-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  check($('addr').value.trim().toLowerCase());
-});
+let reading = null;
+function refresh() {
+  reading = readMainnet()
+    .then((s) => { state = s; showLive(s); return s; })
+    .finally(() => { reading = null; });
+  return reading;
+}
 
-$('live-title').classList.add('loading');
-readMainnet()
-  .then((s) => {
-    state = s;
-    showLive(s);
-    if (pendingAddr) check(pendingAddr);
-  })
-  .catch(showSnapshot);
+$('check-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const addr = $('addr').value.trim().toLowerCase();
+  if (!/^g1[a-z0-9]{38}$/.test(addr)) {
+    fieldError(true);
+    $('result').innerHTML = '';
+    $('check-status').textContent = '';
+    $('addr').focus();
+    return;
+  }
+  fieldError(false);
+  // Every check reads mainnet again, so the answer is as of now.
+  $('check-status').textContent = 'Reading mainnet for this address…';
+  try {
+    await (reading || refresh());
+    showMine(addr);
+  } catch (err) {
+    $('check-status').textContent = `rpc.gno.land did not answer (${err.message}). Try again in a moment.`;
+  }
+});
+$('addr').addEventListener('input', () => { if ($('addr').getAttribute('aria-invalid') === 'true') fieldError(false); });
+
+refresh().catch(showSnapshot);
