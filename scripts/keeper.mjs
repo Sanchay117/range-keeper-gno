@@ -58,7 +58,7 @@ async function rebalance(id) {
     // Another keeper may have moved it first, or the price came back: the
     // realm refuses and nothing changes.
     const why = ((e.stdout || "") + (e.stderr || "")).match(/Data: (.*)/)?.[1] || e.message;
-    log(`#${id} not moved: ${why.slice(0, 200)}`);
+    log(`#${id} not moved: ${why.slice(0, 1000)}`);
   }
 }
 
