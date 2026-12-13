@@ -3,6 +3,7 @@
 Keeps GnoSwap liquidity in range on gno.land. When the price stays outside your range, any keeper can move it back for the tip you set. Only you can withdraw.
 
 - **Try it, no setup beyond a test wallet (about 5 minutes):** [the sandbox on Onyx](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4/sandbox)
+- **Watch it (72 seconds):** [the demo film on YouTube](https://youtu.be/ciC-gptJzkw)
 - **The realm:** [gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4) on Onyx testnet
 - **A staked move, told in words:** [position #25's history](https://onyx.testnets.gno.land/r/g1fc9e5fhnpzx2y57qnyas78cnd4wk9n5lcu6ajf/rangekeeper/v4:position/25)
 - **The site, with a live mainnet check:** [range-keeper-gno-site.vercel.app](https://range-keeper-gno-site.vercel.app/), which reads every GnoSwap position on mainnet from your browser and checks your own address
